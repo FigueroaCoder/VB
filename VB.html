@@ -187,6 +187,38 @@ main{flex:1;display:grid;place-items:center;padding:6px clamp(12px,3vw,28px) 18p
 #app.in #stage{animation:zoom 1s var(--ease) .22s both}
 #app.in #panel{animation:rise .8s var(--ease) .35s both}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+
+/* Ideas compartidas + buscador de fotos */
+.work{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:stretch}
+.work.nonotes{grid-template-columns:minmax(0,1fr)}
+.work.nonotes #notes{display:none}
+.stagewrap{display:grid;place-items:center;min-width:0}
+#notes{display:flex;flex-direction:column;gap:8px;min-height:300px;min-width:0;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);padding:16px}
+#notes h2{font-family:var(--serif);font-weight:700;font-size:1.6rem;margin:0;line-height:1}
+.nh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.nby{font-size:.78rem;color:var(--cocoa)}
+.nsub{margin:0;font-family:var(--serif);font-style:italic;font-size:1.05rem;color:var(--cocoa)}
+#notesTx{flex:1;min-height:200px;resize:none;border:1px solid var(--line);background:var(--paper);padding:10px 12px;font-size:.98rem;line-height:1.5}
+#notesTx:focus{border-color:var(--gold);outline:none}
+.nf{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#notesState{font-size:.8rem;color:var(--cocoa)}
+#pin{position:fixed;inset:0;z-index:70;background:rgba(30,8,14,.55);display:grid;place-items:center;padding:3vh 3vw;animation:fade .25s}
+.pbox{width:min(1000px,100%);height:min(90vh,100%);display:flex;flex-direction:column;gap:10px;background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow-lg);padding:16px;animation:popin .35s var(--ease)}
+.phead{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#pinForm{display:flex;gap:8px;flex:1;min-width:240px}
+#pinQ{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);padding:9px 12px}
+#pinQ:focus{border-color:var(--gold);outline:none}
+.ptip{margin:0;font-size:.88rem;color:var(--cocoa);line-height:1.45}
+#pinRes{flex:1;overflow:auto;column-width:190px;column-gap:10px;min-height:0}
+.pc{position:relative;display:block;width:100%;margin:0 0 10px;padding:0;border:0;background:var(--line);break-inside:avoid;overflow:hidden}
+.pc img{display:block;width:100%;height:auto}
+.pc .pa{position:absolute;left:8px;bottom:8px;padding:5px 10px;background:var(--mocha);color:var(--paper);font-size:.85rem;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .25s var(--ease)}
+.pc:hover .pa,.pc:focus-visible .pa{opacity:1;transform:none}
+.pc.busy{opacity:.5;pointer-events:none}.pc.done .pa{opacity:1;transform:none;background:#3f7d52}
+.pmsg{column-span:all;font-family:var(--serif);font-style:italic;font-size:1.2rem;color:var(--cocoa);padding:20px 4px}
+@media (max-width:900px){.work{grid-template-columns:minmax(0,1fr)}#notes{min-height:240px}}
+@media (hover:none){.pc .pa{opacity:1;transform:none}}
+#toast{z-index:90}
 </style>
 </head>
 <body>
@@ -228,11 +260,30 @@ main{flex:1;display:grid;place-items:center;padding:6px clamp(12px,3vw,28px) 18p
   </header>
   <nav class="tools" id="tools" aria-label="Herramientas"></nav>
   <main>
+  <div class="work" id="work"><div class="stagewrap">
     <div id="stage">
       <div id="board"></div>
       <div id="overlay"><div id="selbox" class="hidden"><div class="stem"></div><div class="h rot" data-h="rot" title="Rotar"></div><div class="h nw" data-h="nw"></div><div class="h ne" data-h="ne"></div><div class="h se" data-h="se"></div><div class="h sw" data-h="sw"></div></div></div>
-    </div>
+    </div></div>
+  <aside id="notes" aria-label="Ideas compartidas">
+    <div class="nh"><h2>Ideas</h2><span class="nby" id="notesBy"></span></div>
+    <p class="nsub">Anoten aquí qué imágenes poner. Todos lo ven y lo editan al instante.</p>
+    <textarea id="notesTx" maxlength="5000" placeholder="Ej: playa al amanecer&#10;casa con jardín&#10;viaje a Japón"></textarea>
+    <div class="nf"><button class="pb" id="notesSearch" type="button">Buscar fotos de esta idea</button><span id="notesState">Guardado</span></div>
+  </aside></div>
   </main>
+  <section id="pin" class="hidden" role="dialog" aria-modal="true" aria-label="Buscar fotos">
+    <div class="pbox">
+      <div class="phead">
+        <form id="pinForm"><input id="pinQ" type="search" placeholder="Busca una idea: playa, cocina minimalista…" autocomplete="off"><button class="pb on" type="submit">Buscar</button></form>
+        <button class="pb" id="pinPin" type="button">Abrir en Pinterest</button>
+        <button class="pb" id="pinX" type="button">Cerrar</button>
+      </div>
+      <p class="ptip">Toca una foto para agregarla al tablero (si tienes un espacio vacío seleccionado, se pone ahí). Para usar una de Pinterest: ábrelo con el botón, clic derecho en la foto, Copiar imagen, y pégala aquí en el tablero con Ctrl+V. Resultados de Openverse (fotos con licencia abierta).</p>
+      <div id="pinRes"></div>
+      <button class="pb" id="pinMore" type="button" hidden>Cargar más</button>
+    </div>
+  </section>
   <section id="panel" aria-label="Opciones del elemento"></section>
 </div>
 <input type="file" id="file" accept="image/*" multiple class="hidden">
@@ -353,7 +404,7 @@ function enter(u){
   $("who").textContent="Hola, "+me.name;
   buildTools();fitBoard();addEventListener("resize",fitBoard);new ResizeObserver(fitBoard).observe($("stage"));
   showPanel();
-  BOARD.onSnapshot(s=>{const d=s.data()||{};if(d.bg){bgColor=okCol(d.bg);$("board").style.setProperty("--bg",bgColor);const c=$("bgc");if(c&&document.activeElement!==c)c.value=bgColor}});
+  BOARD.onSnapshot(s=>{const d=s.data()||{};notesSnap(d);if(d.bg){bgColor=okCol(d.bg);$("board").style.setProperty("--bg",bgColor);const c=$("bgc");if(c&&document.activeElement!==c)c.value=bgColor}});
   let first=true;
   OBJS_COL.onSnapshot(qs=>{
     qs.docChanges().forEach(ch=>{
@@ -387,6 +438,8 @@ function renderOnline(list){
 function mk(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function buildTools(){
   const t=$("tools");t.innerHTML="";
+  const bs=mk("button","tb");bs.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar fotos';bs.title="Busca fotos para agregar o copiar";bs.onclick=()=>openSearch("");t.appendChild(bs);
+  const bn=mk("button","tb","Ideas");bn.title="Mostrar u ocultar el cuadro de ideas";bn.onclick=()=>$("work").classList.toggle("nonotes");t.appendChild(bn);t.appendChild(mk("span","sep"));
   const bt=mk("button","tb");bt.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto';bt.onclick=addText;t.appendChild(bt);
   const bf=mk("button","tb");bf.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Foto';bf.title="Agregar fotos (puedes elegir varias, o arrastrarlas al tablero)";bf.onclick=()=>{pick={free:true};$("file").value="";$("file").click()};t.appendChild(bf);
   t.appendChild(mk("span","sep"));
@@ -615,7 +668,9 @@ stage.addEventListener("drop",e=>{
 });
 addEventListener("paste",e=>{
   if(!me||(e.target.closest&&e.target.closest("input,textarea")))return;
-  const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>f.type.startsWith("image/"));if(!fs.length)return;
+  const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>f.type.startsWith("image/"));
+  if(!fs.length){const u=((e.clipboardData&&e.clipboardData.getData("text"))||"").trim();
+    if(/^https?:\/\/\S+$/i.test(u)&&/\.(jpe?g|png|gif|webp|avif)(\?|$)|pinimg\.com/i.test(u)){e.preventDefault();addFromUrl(u,null)}return}
   e.preventDefault();const o=sel&&OBJS[sel];addFiles(fs,o&&o.t==="img"&&!o.imgId?{id:sel}:null,null);
 });
 
@@ -720,6 +775,75 @@ async function exportPNG(){
   finally{b0.disabled=false;b0.querySelector("span").textContent="Descargar imagen"}
 }
 $("download").onclick=exportPNG;
+
+/* ---------- Ideas compartidas (se guardan en el documento del tablero) ---------- */
+const NOTES={dirty:false,timer:null};
+function notesSnap(d){
+  const tx=$("notesTx");if(!tx)return;
+  if(d.notesBy)$("notesBy").textContent="Editó: "+d.notesBy;
+  const v=typeof d.notes==="string"?d.notes:"";
+  if(NOTES.dirty||v===tx.value)return;
+  const old=tx.value,a=tx.selectionStart,b=tx.selectionEnd,foc=document.activeElement===tx;
+  let p=0;while(p<old.length&&p<v.length&&old[p]===v[p])p++;
+  let e=0;while(e<old.length-p&&e<v.length-p&&old[old.length-1-e]===v[v.length-1-e])e++;
+  const fix=i=>i<=p?i:i>=old.length-e?i+v.length-old.length:v.length-e;
+  tx.value=v;if(foc)tx.setSelectionRange(fix(a),fix(b));
+}
+function flushNotes(){
+  const v=$("notesTx").value;
+  track(BOARD.set({notes:v,notesBy:me.name},{merge:true}).then(()=>{if($("notesTx").value===v){NOTES.dirty=false;$("notesState").textContent="Guardado"}}));
+}
+$("notesTx").oninput=()=>{NOTES.dirty=true;$("notesState").textContent="Guardando…";clearTimeout(NOTES.timer);NOTES.timer=setTimeout(flushNotes,350)};
+$("notesSearch").onclick=()=>{
+  const t=$("notesTx");let q=t.value.slice(t.selectionStart,t.selectionEnd).trim();
+  if(!q){const v=t.value,i=t.selectionStart,a=v.lastIndexOf("\n",i-1)+1;let b=v.indexOf("\n",i);if(b<0)b=v.length;q=v.slice(a,b).trim()}
+  openSearch(q.replace(/^[-•*\d.\s]+/,""));
+};
+
+/* ---------- Buscador de fotos ---------- */
+let pinS={q:"",p:1};
+function openSearch(q){
+  $("pin").classList.remove("hidden");const i=$("pinQ");
+  if(q){i.value=q;pinSearch(q)}else i.focus();
+}
+function closeSearch(){$("pin").classList.add("hidden")}
+async function pinSearch(q,more){
+  q=(q||"").trim();if(!q)return;
+  const res=$("pinRes");
+  if(more)pinS.p++;else{pinS={q:pinS.q===q?q:q,p:1};res.replaceChildren(mk("p","pmsg","Buscando…"))}
+  $("pinMore").hidden=true;
+  try{
+    const r=await fetch("https://api.openverse.org/v1/images/?mature=false&page_size=20&page="+pinS.p+"&q="+encodeURIComponent(pinS.q));
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json();
+    if(!more)res.replaceChildren();
+    if(!j.results.length&&!more)res.appendChild(mk("p","pmsg","No encontramos fotos para eso. Prueba con otras palabras, o búscalo en Pinterest."));
+    j.results.forEach(it=>{
+      if(!it.thumbnail)return;
+      const c=mk("button","pc");c.type="button";c.title=(it.title||pinS.q)+(it.creator?" · "+it.creator:"");
+      const im=document.createElement("img");im.src=it.thumbnail;im.loading="lazy";im.alt=it.title||pinS.q;
+      c.append(im,mk("span","pa","Agregar al tablero"));c.onclick=()=>addFromUrl(it.thumbnail,c);res.appendChild(c);
+    });
+    $("pinMore").hidden=pinS.p>=(j.page_count||1);
+  }catch(ex){console.error(ex);if(!more)res.replaceChildren(mk("p","pmsg","No se pudo buscar ahora. Revisa tu internet o usa el botón de Pinterest."))}
+}
+async function addFromUrl(url,card){
+  const o=sel&&OBJS[sel],target=o&&o.t==="img"&&!o.imgId?{id:sel}:null;
+  if(card)card.classList.add("busy");
+  try{
+    const r=await fetch(url,{mode:"cors"});if(!r.ok)throw new Error(r.status);
+    const b=await r.blob();if(!b.type.startsWith("image/"))throw new Error("tipo");
+    await addFiles([new File([b],"foto",{type:b.type})],target,null);
+    if(card){card.classList.add("done");card.querySelector(".pa").textContent="Agregada"}
+  }catch(ex){console.error(ex);toast("Esa foto no se puede traer directo. Ábrela, cópiala (clic derecho, Copiar imagen) y pégala con Ctrl+V en el tablero.",7000)}
+  finally{if(card)card.classList.remove("busy")}
+}
+$("pinForm").onsubmit=e=>{e.preventDefault();pinSearch($("pinQ").value)};
+$("pinMore").onclick=()=>pinSearch(pinS.q,true);
+$("pinX").onclick=closeSearch;
+$("pin").addEventListener("pointerdown",e=>{if(e.target===$("pin"))closeSearch()});
+$("pinPin").onclick=()=>{const q=$("pinQ").value.trim();window.open(q?"https://www.pinterest.com/search/pins/?q="+encodeURIComponent(q):"https://www.pinterest.com/","_blank","noopener")};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pin").classList.contains("hidden"))closeSearch()});
 
 try{const s=JSON.parse(localStorage.getItem("vb_me")||"null");if(s&&s.name&&s.key){USERS.doc(s.key).get().then(d=>{if(d.exists)go(s,false);else revealAuth()}).catch(revealAuth)}}catch(e){}
 if(!localStorage.getItem("vb_me"))revealAuth();
