@@ -152,6 +152,7 @@ main{flex:1;display:grid;place-items:center;padding:6px clamp(12px,3vw,28px) 18p
 .obj.ph:hover .plus{transform:scale(1.25) rotate(90deg);color:var(--gold)}
 .obj .txt{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;width:100%}
 .obj svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+#board.drop{outline:2px dashed var(--gold);outline-offset:-10px}
 #overlay{position:absolute;inset:0;pointer-events:none}
 #selbox{position:absolute;border:1.5px solid var(--acc);pointer-events:none;animation:fade .2s}
 #selbox .h{position:absolute;width:14px;height:14px;background:#fff;border:2px solid var(--acc);border-radius:50%;pointer-events:auto;touch-action:none;transition:transform .2s var(--ease)}
@@ -234,7 +235,7 @@ main{flex:1;display:grid;place-items:center;padding:6px clamp(12px,3vw,28px) 18p
   </main>
   <section id="panel" aria-label="Opciones del elemento"></section>
 </div>
-<input type="file" id="file" accept="image/*" class="hidden">
+<input type="file" id="file" accept="image/*" multiple class="hidden">
 <div id="toast" role="status"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -285,6 +286,7 @@ const LAYOUTS = [
 
 /* ---------- Estado ---------- */
 let me=null, OBJS={}, IMG={}, imgWait=new Set(), els={}, sel=null, active=null, g=null;
+let autoFront=localStorage.getItem("vb_af")!=="0";
 let bgColor="#f9f3f1", pick=null, lastWrite={}, pend={}, timers={}, pending=0;
 const COLORS=["#8a2a3e","#6f7d63","#b05a6a","#8a7a9b","#5f7d88","#b08a4a","#6b1830","#a14b5c"];
 const colorOf=n=>COLORS[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
@@ -386,7 +388,7 @@ function mk(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=
 function buildTools(){
   const t=$("tools");t.innerHTML="";
   const bt=mk("button","tb");bt.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto';bt.onclick=addText;t.appendChild(bt);
-  const bf=mk("button","tb");bf.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Foto';bf.onclick=()=>{pick={free:true};$("file").value="";$("file").click()};t.appendChild(bf);
+  const bf=mk("button","tb");bf.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Foto';bf.title="Agregar fotos (puedes elegir varias, o arrastrarlas al tablero)";bf.onclick=()=>{pick={free:true};$("file").value="";$("file").click()};t.appendChild(bf);
   t.appendChild(mk("span","sep"));
   Object.entries(SHAPES).forEach(([k,s])=>{const b=mk("button","shp");b.title="Agregar "+s.n.toLowerCase();b.setAttribute("aria-label","Agregar "+s.n.toLowerCase());
     b.innerHTML=`<svg viewBox="0 0 100 100"><path d="${s.d}"/></svg>`;b.onclick=()=>addShape(k);t.appendChild(b)});
@@ -397,6 +399,8 @@ function buildTools(){
   t.appendChild(mk("span","sep"));
   const f=mk("label","colr");f.style.margin="0";f.append("Fondo ");const c=document.createElement("input");c.type="color";c.id="bgc";c.value=bgColor;
   c.oninput=()=>{bgColor=c.value;$("board").style.setProperty("--bg",bgColor);clearTimeout(c.t);c.t=setTimeout(()=>track(BOARD.set({bg:bgColor},{merge:true})),200)};f.appendChild(c);t.appendChild(f);
+  const af=mk("label","colr");af.title="Al tocar una imagen, pasa encima de las demás";const ac=document.createElement("input");ac.type="checkbox";ac.checked=autoFront;
+  ac.onchange=()=>{autoFront=ac.checked;localStorage.setItem("vb_af",autoFront?"1":"0")};af.append(ac," Traer al frente al tocar");t.appendChild(af);
   const cl=mk("button","tb","Vaciar tablero");cl.style.marginLeft="auto";cl.onclick=clearAll;t.appendChild(cl);
 }
 function fitBoard(){const w=$("board").clientWidth||1;$("board").style.setProperty("--u",(w/W)+"px");Object.keys(OBJS).forEach(id=>{if(OBJS[id].t==="text")measure(id)});updateSel()}
@@ -486,6 +490,7 @@ stage.addEventListener("pointerdown",e=>{
     const el=e.target.closest(".obj");
     if(!el){select(null);return}
     const id=el.dataset.id;select(id);
+    if(autoFront&&OBJS[id]&&OBJS[id].z<Math.max(...zs()))put(id,{z:topZ()});
     g={mode:"move",id,sx:e.clientX,sy:e.clientY,o0:{...OBJS[id]},moved:false};
   }
   active=g.id;stage.setPointerCapture(e.pointerId);e.preventDefault();
@@ -505,7 +510,8 @@ stage.addEventListener("pointermove",e=>{
     const t=o0.t==="text",sx=g.corner.includes("e")?1:-1,sy=g.corner.includes("s")?1:-1;
     const c={x:o0.x+o0.w/2,y:o0.y+o0.h/2},fixed=rot(-sx*o0.w/2,-sy*o0.h/2,o0.r||0);fixed.x+=c.x;fixed.y+=c.y;
     const q=rot(u.x-fixed.x,u.y-fixed.y,-(o0.r||0));
-    const w=Math.max(40,sx*q.x),h=t?o0.h:Math.max(24,sy*q.y);
+    let w=Math.max(40,sx*q.x),h=t?o0.h:Math.max(24,sy*q.y);
+    if(o0.t==="img"&&!e.altKey){const k=Math.max(w/o0.w,h/o0.h);w=Math.max(40,o0.w*k);h=o0.h*(w/o0.w)}
     const nc=rot(sx*w/2,sy*h/2,o0.r||0);nc.x+=fixed.x;nc.y+=fixed.y;
     putBox(g.id,{w:Math.round(w),h:Math.round(h),x:Math.round(nc.x-w/2),y:Math.round(nc.y-h/2)});
     if(t)measure(g.id);
@@ -570,18 +576,48 @@ function compress(file,max,q){
     im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("img"))};im.src=url;
   });
 }
-$("file").onchange=async e=>{
-  const f=e.target.files[0],p=pick;pick=null;if(!f||!p)return;
+async function uploadFile(f){
+  let r=await compress(f,1100,.8);if(r.d.length>900000)r=await compress(f,800,.7);if(r.d.length>900000)r=await compress(f,600,.6);
+  const iid=IMGS_COL.doc().id;IMG[iid]=r.d;
+  await track(IMGS_COL.doc(iid).set({d:r.d,by:me.name,ts:Date.now()}));
+  return{iid,w:r.w,h:r.h};
+}
+async function addFiles(files,target,at){
+  files=[...files].filter(f=>f.type&&f.type.startsWith("image/"));if(!files.length)return;
+  const n=files.length;
   try{
-    toast("Subiendo foto…",8000);
-    let r=await compress(f,1100,.8);if(r.d.length>900000)r=await compress(f,800,.7);if(r.d.length>900000)r=await compress(f,600,.6);
-    const iid=IMGS_COL.doc().id;IMG[iid]=r.d;
-    await track(IMGS_COL.doc(iid).set({d:r.d,by:me.name,ts:Date.now()}));
-    if(p.free){const w=420,h=Math.round(w*r.h/r.w);createObj({t:"img",imgId:iid,rad:0,bw:0,op:1,x:390,y:Math.round(400-Math.min(h,700)/2),w,h:Math.min(h,700),r:0,z:topZ()})}
-    else if(OBJS[p.id]){put(p.id,{imgId:iid,by:me.name});select(p.id)}
+    toast(n>1?"Subiendo "+n+" fotos…":"Subiendo foto…",10000);
+    let i=0;
+    for(const f of files){
+      const r=await uploadFile(f);
+      if(i===0&&target&&target.id&&OBJS[target.id]){put(target.id,{imgId:r.iid,by:me.name});select(target.id)}
+      else{
+        const w=r.w>=r.h?420:300,h=Math.min(700,Math.round(w*r.h/r.w));
+        const cx=(at?at.x:600)+(i-(n-1)/2)*46,cy=(at?at.y:400)+(i-(n-1)/2)*34;
+        createObj({t:"img",imgId:r.iid,rad:0,bw:0,op:1,
+          x:Math.round(Math.min(W-80,Math.max(80-w,cx-w/2))),y:Math.round(Math.min(H-80,Math.max(80-h,cy-h/2))),
+          w,h,r:n>1?[-5,3,-2,6,-4,2][i%6]:0,z:topZ()});
+      }
+      i++;
+    }
     $("toast").classList.remove("on");
   }catch(ex){console.error(ex);toast("No se pudo subir esa foto. Prueba con otra imagen.")}
-};
+}
+$("file").onchange=e=>{const p=pick;pick=null;const fs=[...e.target.files];e.target.value="";if(fs.length)addFiles(fs,p&&p.id?p:null,null)};
+// arrastrar fotos desde el computador / pegar desde el portapapeles
+stage.addEventListener("dragover",e=>{if([...(e.dataTransfer.types||[])].includes("Files")){e.preventDefault();$("board").classList.add("drop")}});
+stage.addEventListener("dragleave",e=>{if(!stage.contains(e.relatedTarget))$("board").classList.remove("drop")});
+stage.addEventListener("drop",e=>{
+  e.preventDefault();$("board").classList.remove("drop");
+  const fs=[...(e.dataTransfer.files||[])];if(!fs.length)return;
+  const ph=e.target.closest&&e.target.closest(".obj.ph"),u=toUnits(e);
+  addFiles(fs,ph?{id:ph.dataset.id}:null,{x:u.x,y:u.y});
+});
+addEventListener("paste",e=>{
+  if(!me||(e.target.closest&&e.target.closest("input,textarea")))return;
+  const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>f.type.startsWith("image/"));if(!fs.length)return;
+  e.preventDefault();const o=sel&&OBJS[sel];addFiles(fs,o&&o.t==="img"&&!o.imgId?{id:sel}:null,null);
+});
 
 /* ---------- Panel de opciones ---------- */
 function btn(txt,fn,cls){const b=mk("button","pb"+(cls?" "+cls:""),txt);b.type="button";b.onclick=fn;return b}
@@ -613,6 +649,7 @@ function showPanel(){
     p.appendChild(grp("Esquinas",sele("rad",[[0,"Rectas"],[1,"Redondeadas"],[2,"Ovalada"]])));
     p.appendChild(grp("",tog("Marco blanco","bw")));
     p.appendChild(grp("Opacidad",inp("range","op",{min:.1,max:1,step:.05})));
+    p.appendChild(grp("",mk("span","","Esquinas: tamaño · punto de arriba: girar · Alt: deformar")));
   }
   p.appendChild(grp("Capas",btn("Al frente",()=>reorder("front")),btn("Subir",()=>reorder(1)),btn("Bajar",()=>reorder(-1)),btn("Al fondo",()=>reorder("back"))));
   const turn=d=>put(sel,{r:Math.round((((OBJS[sel].r||0)+d+540)%360)-180)});
