@@ -219,6 +219,7 @@ main{flex:1;display:grid;place-items:center;padding:6px clamp(12px,3vw,28px) 18p
 @media (max-width:900px){.work{grid-template-columns:minmax(0,1fr)}#notes{min-height:240px}}
 @media (hover:none){.pc .pa{opacity:1;transform:none}}
 #toast{z-index:90}
+.tb:disabled{opacity:.38;cursor:default;transform:none!important;box-shadow:none!important;border-color:var(--line)!important}
 </style>
 </head>
 <body>
@@ -438,6 +439,8 @@ function renderOnline(list){
 function mk(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function buildTools(){
   const t=$("tools");t.innerHTML="";
+  const bu=mk("button","tb");bu.id="undoB";bu.title="Deshacer (Ctrl+Z)";bu.setAttribute("aria-label","Deshacer");bu.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>';bu.onclick=undo;t.appendChild(bu);
+  const br=mk("button","tb");br.id="redoB";br.title="Rehacer (Ctrl+Y)";br.setAttribute("aria-label","Rehacer");br.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg>';br.onclick=redo;t.appendChild(br);t.appendChild(mk("span","sep"));hUI();
   const bs=mk("button","tb");bs.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar fotos';bs.title="Busca fotos para agregar o copiar";bs.onclick=()=>openSearch("");t.appendChild(bs);
   const bn=mk("button","tb","Ideas");bn.title="Mostrar u ocultar el cuadro de ideas";bn.onclick=()=>$("work").classList.toggle("nonotes");t.appendChild(bn);t.appendChild(mk("span","sep"));
   const bt=mk("button","tb");bt.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto';bt.onclick=addText;t.appendChild(bt);
@@ -460,13 +463,13 @@ function fitBoard(){const w=$("board").clientWidth||1;$("board").style.setProper
 const scaleNow=()=>($("board").getBoundingClientRect().width||1)/W;
 
 /* ---------- Escritura en Firestore (en vivo) ---------- */
-function put(id,fields){const o=OBJS[id];if(!o)return;Object.assign(o,fields);lastWrite[id]=Date.now();renderObj(id);if(sel===id)updateSel();
+function put(id,fields){const o=OBJS[id];if(!o)return;hTouch(id);Object.assign(o,fields);lastWrite[id]=Date.now();renderObj(id);if(sel===id)updateSel();
   pend[id]=Object.assign(pend[id]||{},fields);clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id),130)}
-function putBox(id,fields){const o=OBJS[id];if(!o)return;Object.assign(o,fields);lastWrite[id]=Date.now();applyBox(id);if(sel===id)updateSel();
+function putBox(id,fields){const o=OBJS[id];if(!o)return;hTouch(id);Object.assign(o,fields);lastWrite[id]=Date.now();applyBox(id);if(sel===id)updateSel();
   pend[id]=Object.assign(pend[id]||{},fields);if(!timers[id])timers[id]=setTimeout(()=>flush(id),130)}
 function flush(id){clearTimeout(timers[id]);delete timers[id];const f=pend[id];delete pend[id];if(!f||!OBJS[id])return;lastWrite[id]=Date.now();track(OBJS_COL.doc(id).set(f,{merge:true}))}
-function createObj(o){const id=OBJS_COL.doc().id;o.by=me.name;OBJS[id]=o;lastWrite[id]=Date.now();renderObj(id);track(OBJS_COL.doc(id).set(o));select(id);return id}
-function removeObj(id){if(!OBJS[id])return;removeLocal(id);track(OBJS_COL.doc(id).delete());if(sel===id)select(null)}
+function createObj(o){const id=OBJS_COL.doc().id;o.by=me.name;hCommit();hTouch(id);OBJS[id]=o;lastWrite[id]=Date.now();renderObj(id);track(OBJS_COL.doc(id).set(o));select(id);return id}
+function removeObj(id){if(!OBJS[id])return;hCommit();hTouch(id);removeLocal(id);track(OBJS_COL.doc(id).delete());if(sel===id)select(null)}
 function removeLocal(id){delete OBJS[id];if(els[id]){els[id].remove();delete els[id]}if(sel===id){sel=null;updateSel();showPanel()}}
 const zs=()=>Object.values(OBJS).map(o=>o.z||0);
 const topZ=()=>(zs().length?Math.max(...zs()):0)+1, botZ=()=>(zs().length?Math.min(...zs()):0)-1;
@@ -536,14 +539,14 @@ const stage=$("stage");
 const toUnits=e=>{const r=$("board").getBoundingClientRect(),s=r.width/W;return{x:(e.clientX-r.left)/s,y:(e.clientY-r.top)/s,s}};
 const rot=(x,y,deg)=>{const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return{x:x*c-y*s,y:x*s+y*c}};
 stage.addEventListener("pointerdown",e=>{
-  if(e.button>0)return;
+  if(e.button>0)return;hCommit();
   const hn=e.target.closest("[data-h]");
   if(hn&&sel){g={mode:hn.dataset.h==="rot"?"rotate":"resize",id:sel,corner:hn.dataset.h,sx:e.clientX,sy:e.clientY,o0:{...OBJS[sel]},moved:true}}
   else{
     const el=e.target.closest(".obj");
     if(!el){select(null);return}
     const id=el.dataset.id;select(id);
-    if(autoFront&&OBJS[id]&&OBJS[id].z<Math.max(...zs()))put(id,{z:topZ()});
+    if(autoFront&&OBJS[id]&&OBJS[id].z<Math.max(...zs())){HIS.busy=true;put(id,{z:topZ()});HIS.busy=false}
     g={mode:"move",id,sx:e.clientX,sy:e.clientY,o0:{...OBJS[id]},moved:false};
   }
   active=g.id;stage.setPointerCapture(e.pointerId);e.preventDefault();
@@ -603,19 +606,19 @@ function reorder(dir){
   const a=OBJS[id].z,b=OBJS[l[j]].z;put(id,{z:b});put(l[j],{z:a});
 }
 function applyLayout(L){
-  const batch=db.batch(),n=L.r.length;
+  hCommit();const batch=db.batch(),n=L.r.length;
   L.r.forEach(([c,r,w,h],i)=>{
-    const id="f"+i,box={x:c*100+4,y:r*100+4,w:w*100-8,h:h*100-8,r:0};
+    const id="f"+i,box={x:c*100+4,y:r*100+4,w:w*100-8,h:h*100-8,r:0};hTouch(id);
     if(OBJS[id]){Object.assign(OBJS[id],box);renderObj(id)}
     else{OBJS[id]=Object.assign({t:"img",z:i-20,by:me?me.name:"",rad:0,bw:0,op:1},box);renderObj(id)}
     lastWrite[id]=Date.now();batch.set(OBJS_COL.doc(id),OBJS[id],{merge:true});
   });
-  Object.keys(OBJS).filter(id=>/^f\d+$/.test(id)&&+id.slice(1)>=n&&!OBJS[id].imgId).forEach(id=>{removeLocal(id);batch.delete(OBJS_COL.doc(id))});
+  Object.keys(OBJS).filter(id=>/^f\d+$/.test(id)&&+id.slice(1)>=n&&!OBJS[id].imgId).forEach(id=>{hTouch(id);removeLocal(id);batch.delete(OBJS_COL.doc(id))});
   updateSel();track(batch.commit());
 }
 async function clearAll(){
   if(!confirm("¿Vaciar todo el tablero para todos? Se borran fotos, textos y formas."))return;
-  const ids=Object.keys(OBJS);select(null);
+  const ids=Object.keys(OBJS);hCommit();ids.forEach(hTouch);select(null);
   for(let i=0;i<ids.length;i+=400){const b=db.batch();ids.slice(i,i+400).forEach(id=>{removeLocal(id);b.delete(OBJS_COL.doc(id))});track(b.commit())}
 }
 
@@ -844,6 +847,56 @@ $("pinX").onclick=closeSearch;
 $("pin").addEventListener("pointerdown",e=>{if(e.target===$("pin"))closeSearch()});
 $("pinPin").onclick=()=>{const q=$("pinQ").value.trim();window.open(q?"https://www.pinterest.com/search/pins/?q="+encodeURIComponent(q):"https://www.pinterest.com/","_blank","noopener")};
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pin").classList.contains("hidden"))closeSearch()});
+
+/* ---------- Deshacer / rehacer (solo mis cambios) ---------- */
+const HIS={undo:[],redo:[],cur:null,timer:null,busy:false};
+const snap=id=>OBJS[id]?JSON.parse(JSON.stringify(OBJS[id])):null;
+function hTick(){if(g){HIS.timer=setTimeout(hTick,400);return}hCommit()}
+function hTouch(id){
+  if(HIS.busy)return;
+  if(!HIS.cur)HIS.cur=new Map();
+  if(!HIS.cur.has(id))HIS.cur.set(id,snap(id));
+  clearTimeout(HIS.timer);HIS.timer=setTimeout(hTick,700);hUI();
+}
+function hCommit(){
+  clearTimeout(HIS.timer);const c=HIS.cur;HIS.cur=null;if(!c)return hUI();
+  const e=[];c.forEach((before,id)=>{const after=snap(id);if(JSON.stringify(before)!==JSON.stringify(after))e.push({id,before,after})});
+  if(e.length){HIS.undo.push(e);if(HIS.undo.length>100)HIS.undo.shift();HIS.redo=[]}
+  hUI();
+}
+function hUI(){
+  const u=$("undoB"),r=$("redoB");
+  if(u)u.disabled=!(HIS.undo.length||(HIS.cur&&HIS.cur.size));
+  if(r)r.disabled=!HIS.redo.length;
+}
+function hApply(it,dir){
+  const from=dir==="undo"?it.after:it.before,to=dir==="undo"?it.before:it.after,id=it.id;
+  if(!to){removeLocal(id);track(OBJS_COL.doc(id).delete());return}
+  if(!from||!OBJS[id]){OBJS[id]=JSON.parse(JSON.stringify(to));lastWrite[id]=Date.now();renderObj(id);track(OBJS_COL.doc(id).set(to));return}
+  const patch={};
+  new Set([...Object.keys(from),...Object.keys(to)]).forEach(k=>{
+    if(JSON.stringify(from[k])===JSON.stringify(to[k]))return;
+    if(to[k]===undefined){patch[k]=firebase.firestore.FieldValue.delete();delete OBJS[id][k]}
+    else{patch[k]=to[k];OBJS[id][k]=to[k]}
+  });
+  lastWrite[id]=Date.now();renderObj(id);if(sel===id){updateSel();fillPanel()}
+  track(OBJS_COL.doc(id).set(patch,{merge:true}));
+}
+function undo(){
+  hCommit();Object.keys(pend).forEach(flush);
+  const e=HIS.undo.pop();if(!e){toast("No hay más cambios que deshacer.");return}
+  e.forEach(it=>hApply(it,"undo"));HIS.redo.push(e);hUI();
+}
+function redo(){
+  hCommit();const e=HIS.redo.pop();if(!e){toast("No hay más cambios que rehacer.");return}
+  e.forEach(it=>hApply(it,"redo"));HIS.undo.push(e);hUI();
+}
+addEventListener("keydown",e=>{
+  if(!(e.ctrlKey||e.metaKey)||!me)return;const t=e.target;
+  if(t.closest&&t.closest("input,textarea,select,[contenteditable]"))return;
+  const k=e.key.toLowerCase();
+  if(k==="z"){e.preventDefault();e.shiftKey?redo():undo()}else if(k==="y"){e.preventDefault();redo()}
+});
 
 try{const s=JSON.parse(localStorage.getItem("vb_me")||"null");if(s&&s.name&&s.key){USERS.doc(s.key).get().then(d=>{if(d.exists)go(s,false);else revealAuth()}).catch(revealAuth)}}catch(e){}
 if(!localStorage.getItem("vb_me"))revealAuth();
