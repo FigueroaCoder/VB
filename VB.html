@@ -137,7 +137,7 @@ input[type=color]{width:36px;height:32px;padding:2px;border:1px solid var(--line
 input[type=color]:hover{transform:scale(1.08)}
 
 main{flex:1;display:grid;place-items:center;padding:6px clamp(12px,3vw,28px) 18px}
-#stage{position:relative;width:min(100%,calc((100vh - 340px) * 1.5));min-width:300px;aspect-ratio:3/2}
+#stage{position:relative;width:min(100%,calc((100vh - 340px) * 1.5));min-width:280px;aspect-ratio:var(--ar,3 / 2)}
 #board{position:absolute;inset:0;overflow:hidden;background:var(--bg,#f9f3f1);border:1px solid var(--line);isolation:isolate;box-shadow:var(--shadow-lg);transition:background-color .5s}
 .obj{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .obj>*{transition:filter .25s}
@@ -229,9 +229,39 @@ main{flex:1;display:grid;place-items:center;padding:6px clamp(12px,3vw,28px) 18p
 /* tablero más amplio */
 main{min-width:0;padding:4px clamp(8px,1.5vw,18px) 14px}
 .work{min-width:0}
-#stage{width:min(100%,calc((100vh - 190px)*1.5))}
+#stage{width:min(100%,calc((100vh - 190px)*var(--arn,1.5)))}
+#stage{width:min(100%,calc((100dvh - 190px)*var(--arn,1.5)))}
 @media (min-width:901px){.work{grid-template-columns:minmax(0,1fr) 280px;gap:16px}.work.nonotes{grid-template-columns:minmax(0,1fr)}}
 .tb:disabled{opacity:.38;cursor:default;transform:none!important;box-shadow:none!important;border-color:var(--line)!important}
+
+.seg{display:flex;border:1px solid var(--line);background:var(--card)}
+.seg a{padding:6px 12px;font-size:.88rem;color:var(--cocoa);text-decoration:none;white-space:nowrap;transition:background .2s,color .2s}
+.seg a.on{background:var(--mocha);color:var(--paper)}
+.obj{-webkit-touch-callout:none}
+@media (max-width:700px){
+  header{gap:8px;padding:8px 12px}
+  header h1{font-size:1.2rem}.brand svg{width:24px;height:24px}
+  .online .count,.who,.save{display:none}
+  .seg a{padding:6px 9px;font-size:.8rem}
+  .dl{padding:8px 12px}
+  .tools{padding:10px 12px}.tb{padding:10px 14px}.shp{width:44px;height:44px}
+  main{padding:4px 8px 12px}
+  #stage{width:100%;min-width:0}
+  #panel{max-height:44vh;overflow-y:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+  #notes{min-height:220px}
+  #pin{padding:0}.pbox{height:100%}
+  input,textarea,select{font-size:16px}
+}
+@media (pointer:coarse){
+  #stage,#board{touch-action:pan-y}
+  #selbox .h{width:26px;height:26px}
+  #selbox .nw{left:-14px;top:-14px}#selbox .ne{right:-14px;top:-14px}
+  #selbox .se{right:-14px;bottom:-14px}#selbox .sw{left:-14px;bottom:-14px}
+  #selbox .n,#selbox .s{margin-left:-13px}#selbox .n{top:-14px}#selbox .s{bottom:-14px}
+  #selbox .e,#selbox .w{margin-top:-13px}#selbox .e{right:-14px}#selbox .w{left:-14px}
+  #selbox .rot{width:26px;height:26px;margin-left:-13px;top:-54px}
+  #selbox .stem{top:-28px;height:28px}
+}
 </style>
 </head>
 <body>
@@ -265,6 +295,7 @@ main{min-width:0;padding:4px clamp(8px,1.5vw,18px) 14px}
 <div id="app" class="hidden">
   <header>
     <div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="12" height="16" rx="1"/><rect x="18" y="3" width="11" height="9" rx="1"/><rect x="18" y="15" width="11" height="14" rx="1"/><rect x="3" y="22" width="12" height="7" rx="1"/></svg><h1>Vision Board</h1></div>
+    <div class="seg" id="seg" aria-label="Tipo de tablero"><a href="?b=main" data-b="main">Horizontal</a><a href="?b=phone" data-b="phone">Vertical iPhone</a></div>
     <div class="online" id="online" aria-label="Personas conectadas"></div>
     <span class="save" id="save">Guardado</span>
     <button class="dl" id="download" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg><span>Descargar imagen</span></button>
@@ -317,13 +348,15 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
-const BOARD = db.collection("visionboard").doc("main");
+const KEY = new URLSearchParams(location.search).get("b")==="phone"?"phone":"main";
+const BOARD = db.collection("visionboard").doc(KEY);
 const OBJS_COL = BOARD.collection("objs");   // un documento por elemento (posición, texto, forma...)
 const IMGS_COL = BOARD.collection("imgs");   // las fotos, aparte, para no reenviarlas al mover
 const USERS = db.collection("vb_users");
 const PRES = db.collection("vb_presence");
 
-const W = 1200, H = 800;
+const PHONE = KEY==="phone", W = PHONE?1170:1200, H = PHONE?2532:800;
+document.documentElement.style.setProperty("--ar",W+" / "+H);document.documentElement.style.setProperty("--arn",W/H);
 const $ = id => document.getElementById(id);
 const FONTS = ["Cormorant Garamond","Playfair Display","Lora","Jost","Montserrat","Bebas Neue","Dancing Script","Caveat","Pacifico"];
 const star = (()=>{let p=[];for(let i=0;i<10;i++){const a=(-90+i*36)*Math.PI/180,r=i%2?21:50;p.push((50+r*Math.cos(a)).toFixed(1)+" "+(50+r*Math.sin(a)).toFixed(1))}return "M"+p.join("L")+"Z"})();
@@ -337,7 +370,7 @@ const SHAPES = {
   heart:{n:"Corazón",d:"M50 94C12 64 0 42 0 26C0 11 12 0 26 0C37 0 46 6 50 15C54 6 63 0 74 0C88 0 100 11 100 26C100 42 88 64 50 94Z"},
   line:{n:"Línea",d:"M0 42H100V58H0Z"}
 };
-const LAYOUTS = [
+const LAYOUTS_H = [
   {id:"collage",n:"Collage",r:[[0,0,4,5],[4,0,4,3],[8,0,4,4],[4,3,4,5],[0,5,4,3],[8,4,4,4]]},
   {id:"mosaico",n:"Mosaico",r:[[0,0,3,4],[3,0,3,2],[3,2,3,2],[6,0,3,4],[9,0,3,2],[9,2,3,2],[0,4,6,4],[6,4,3,4],[9,4,3,4]]},
   {id:"hero",n:"Portada",r:[[0,0,8,5],[8,0,4,3],[8,3,4,2],[0,5,3,3],[3,5,3,3],[6,5,3,3],[9,5,3,3]]},
@@ -347,6 +380,16 @@ const LAYOUTS = [
   {id:"denso",n:"Denso",r:(()=>{const a=[];for(let y=0;y<8;y+=2)for(let x=0;x<12;x+=2)a.push([x,y,2,2]);return a})()},
   {id:"franjas",n:"Franjas",r:[[0,0,4,8],[4,0,2,8],[6,0,3,8],[9,0,3,4],[9,4,3,4]]}
 ];
+const GX = PHONE?6:12, GY = PHONE?12:8;
+const LAYOUTS_V = [
+  {id:"collage",n:"Collage",r:[[0,0,6,4],[0,4,3,4],[3,4,3,4],[0,8,2,4],[2,8,2,4],[4,8,2,4]]},
+  {id:"mosaico",n:"Mosaico",r:[[0,0,3,3],[3,0,3,6],[0,3,3,3],[0,6,4,3],[4,6,2,3],[0,9,2,3],[2,9,4,3]]},
+  {id:"portada",n:"Portada",r:[[0,0,6,7],[0,7,3,5],[3,7,3,2],[3,9,3,3]]},
+  {id:"columnas",n:"Columnas",r:[[0,0,2,7],[2,0,2,4],[4,0,2,6],[2,4,2,8],[0,7,2,5],[4,6,2,6]]},
+  {id:"tarjetas",n:"Tarjetas",r:[[0,0,6,3],[0,3,6,3],[0,6,6,3],[0,9,6,3]]},
+  {id:"grid",n:"Cuadrícula",r:(()=>{const a=[];for(let y=0;y<12;y+=2)for(let x=0;x<6;x+=3)a.push([x,y,3,2]);return a})()}
+];
+const LAYOUTS = PHONE?LAYOUTS_V:LAYOUTS_H;
 
 /* ---------- Estado ---------- */
 let me=null, OBJS={}, IMG={}, imgWait=new Set(), els={}, sel=null, active=null, g=null;
@@ -456,14 +499,15 @@ function buildTools(){
   const bp=mk("button","tb");bp.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h2"/></svg>Pegar imagen';bp.title="Pega una imagen que hayas copiado (también funciona Ctrl+V)";bp.onclick=pasteBtn;t.appendChild(bp);
   const bs=mk("button","tb");bs.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar fotos';bs.title="Busca fotos para agregar o copiar";bs.onclick=()=>openSearch("");t.appendChild(bs);
   const bn=mk("button","tb","Ideas");bn.title="Mostrar u ocultar el cuadro de ideas";bn.onclick=()=>$("work").classList.toggle("nonotes");t.appendChild(bn);t.appendChild(mk("span","sep"));
+  const bm=mk("button","tb");bm.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="14" height="14" rx="2"/><path d="M17 3H5a2 2 0 00-2 2v12"/></svg>Varias fotos';bm.title="Elige muchas fotos de la galería de una vez";bm.onclick=()=>{pick=null;bulkPick=true;$("file").click()};t.appendChild(bm);
   const bt=mk("button","tb");bt.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto';bt.onclick=addText;t.appendChild(bt);
   const bf=mk("button","tb");bf.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Foto';bf.title="Agregar fotos (puedes elegir varias, o arrastrarlas al tablero)";bf.onclick=()=>{pick={free:true};$("file").value="";$("file").click()};t.appendChild(bf);
   t.appendChild(mk("span","sep"));
   Object.entries(SHAPES).forEach(([k,s])=>{const b=mk("button","shp");b.title="Agregar "+s.n.toLowerCase();b.setAttribute("aria-label","Agregar "+s.n.toLowerCase());
     b.innerHTML=`<svg viewBox="0 0 100 100"><path d="${s.d}"/></svg>`;b.onclick=()=>addShape(k);t.appendChild(b)});
   t.appendChild(mk("span","sep"));t.appendChild(mk("span","tl","Diseños"));
-  LAYOUTS.forEach(L=>{const b=mk("button","lay");b.title=L.n+" (coloca espacios para fotos)";b.setAttribute("aria-label","Diseño "+L.n);
-    L.r.forEach(([x,y,w,h])=>{const i=document.createElement("i");i.style.cssText=`left:${x/12*100+1.5}%;top:${y/8*100+2}%;width:${w/12*100-3}%;height:${h/8*100-4}%`;b.appendChild(i)});
+  LAYOUTS.forEach(L=>{const b=mk("button","lay");if(PHONE){b.style.width="32px";b.style.height="60px"}b.title=L.n+" (coloca espacios para fotos)";b.setAttribute("aria-label","Diseño "+L.n);
+    L.r.forEach(([x,y,w,h])=>{const i=document.createElement("i");i.style.cssText=`left:${x/GX*100+1.5}%;top:${y/GY*100+2}%;width:${w/GX*100-3}%;height:${h/GY*100-4}%`;b.appendChild(i)});
     b.onclick=()=>applyLayout(L);t.appendChild(b)});
   t.appendChild(mk("span","sep"));
   const f=mk("label","colr");f.style.margin="0";f.append("Fondo ");const c=document.createElement("input");c.type="color";c.id="bgc";c.value=bgColor;
@@ -557,7 +601,7 @@ stage.addEventListener("pointerdown",e=>{
   if(hn&&sel){g={mode:hn.dataset.h==="rot"?"rotate":"resize",id:sel,corner:hn.dataset.h,sx:e.clientX,sy:e.clientY,o0:{...OBJS[sel]},moved:true}}
   else{
     const el=e.target.closest(".obj");
-    if(!el){select(null);return}
+    if(!el){if(e.pointerType==="touch")tapEmpty={x:e.clientX,y:e.clientY};else select(null);return}
     const id=el.dataset.id;select(id);
     if(autoFront&&OBJS[id]&&OBJS[id].z<Math.max(...zs())){HIS.busy=true;put(id,{z:topZ()});HIS.busy=false}
     g=(cropOn&&OBJS[id]&&OBJS[id].t==="img"&&OBJS[id].imgId)?{mode:"pan",id,sx:e.clientX,sy:e.clientY,o0:{...OBJS[id]},moved:true}:{mode:"move",id,sx:e.clientX,sy:e.clientY,o0:{...OBJS[id]},moved:false};
@@ -622,7 +666,7 @@ function reorder(dir){
 function applyLayout(L){
   hCommit();const batch=db.batch(),n=L.r.length;
   L.r.forEach(([c,r,w,h],i)=>{
-    const id="f"+i,box={x:c*100+4,y:r*100+4,w:w*100-8,h:h*100-8,r:0};hTouch(id);
+    const id="f"+i,box={x:Math.round(c*W/GX+4),y:Math.round(r*H/GY+4),w:Math.round(w*W/GX-8),h:Math.round(h*H/GY-8),r:0};hTouch(id);
     if(OBJS[id]){Object.assign(OBJS[id],box);renderObj(id)}
     else{OBJS[id]=Object.assign({t:"img",z:i-20,by:me?me.name:"",rad:0,bw:0,op:1},box);renderObj(id)}
     lastWrite[id]=Date.now();batch.set(OBJS_COL.doc(id),OBJS[id],{merge:true});
@@ -673,7 +717,7 @@ async function addFiles(files,target,at){
     $("toast").classList.remove("on");
   }catch(ex){console.error(ex);toast("No se pudo subir esa foto. Prueba con otra imagen.")}
 }
-$("file").onchange=e=>{const p=pick;pick=null;const fs=[...e.target.files];e.target.value="";if(fs.length)addFiles(fs,p&&p.id?p:null,null)};
+$("file").onchange=e=>{const p=pick,bk=bulkPick;pick=null;bulkPick=false;const fs=[...e.target.files];e.target.value="";if(!fs.length)return;if(bk||fs.length>1)addMany(fs,p&&p.id?p.id:null);else addFiles(fs,p&&p.id?p:null,null)};
 // arrastrar fotos desde el computador / pegar desde el portapapeles
 stage.addEventListener("dragover",e=>{if([...(e.dataTransfer.types||[])].some(t=>t==="Files"||t==="text/uri-list"||t==="text/html")){e.preventDefault();$("board").classList.add("drop")}});
 stage.addEventListener("dragleave",e=>{if(!stage.contains(e.relatedTarget))$("board").classList.remove("drop")});
@@ -788,7 +832,7 @@ function loadImage(src){return new Promise((res,rej)=>{const i=new Image();i.onl
 async function exportPNG(){
   const b0=$("download");b0.disabled=true;b0.querySelector("span").textContent="Preparando…";
   try{
-    const S=2,cv=document.createElement("canvas");cv.width=W*S;cv.height=H*S;const c=cv.getContext("2d");
+    const S=PHONE?1:2,cv=document.createElement("canvas");cv.width=W*S;cv.height=H*S;const c=cv.getContext("2d");
     c.fillStyle=bgColor;c.fillRect(0,0,cv.width,cv.height);
     const list=Object.entries(OBJS).sort((a,b)=>(a[1].z-b[1].z)||(a[0]<b[0]?-1:1));
     await Promise.all(list.filter(([,o])=>o.t==="text").map(([,o])=>document.fonts.load(`${o.i?"italic ":""}${o.b?"700":"400"} 40px "${o.ff}"`,o.tx||"a").catch(()=>{})));
@@ -818,7 +862,7 @@ async function exportPNG(){
       }
       c.restore();
     }
-    cv.toBlob(bl=>{const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="vision-board.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},"image/png");
+    cv.toBlob(bl=>{const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download=PHONE?"vision-board-iphone.png":"vision-board.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},"image/png");
   }catch(ex){console.error(ex);toast("No se pudo generar la imagen. Inténtalo otra vez.")}
   finally{b0.disabled=false;b0.querySelector("span").textContent="Descargar imagen"}
 }
@@ -968,6 +1012,33 @@ function setRatio(r){
   if(h>H-40){h=H-40;w=h*r}if(w>W-40){w=W-40;h=w/r}
   w=Math.round(w);h=Math.round(h);
   putBox(sel,{w,h,x:Math.round(o.x+o.w/2-w/2),y:Math.round(o.y+o.h/2-h/2)});
+}
+
+/* ---------- Varias fotos de golpe + celular ---------- */
+let bulkPick=false,tapEmpty=null;
+stage.addEventListener("pointerup",e=>{if(tapEmpty&&Math.hypot(e.clientX-tapEmpty.x,e.clientY-tapEmpty.y)<10)select(null);tapEmpty=null});
+stage.addEventListener("pointercancel",()=>{tapEmpty=null});
+document.querySelectorAll("#seg a").forEach(a=>{a.classList.toggle("on",a.dataset.b===KEY);if(a.dataset.b===KEY)a.setAttribute("aria-current","page")});
+async function addMany(files,firstId){
+  files=[...files].filter(f=>f.type&&f.type.startsWith("image/"));if(!files.length)return;
+  const n=files.length;
+  let slots=Object.keys(OBJS).filter(id=>OBJS[id].t==="img"&&!OBJS[id].imgId).sort((a,b)=>(OBJS[a].y-OBJS[b].y)||(OBJS[a].x-OBJS[b].x));
+  if(firstId&&slots.includes(firstId))slots=[firstId,...slots.filter(i=>i!==firstId)];
+  const nextSlot=()=>{while(slots.length){const id=slots.shift();if(OBJS[id]&&!OBJS[id].imgId)return id}return null};
+  const extra=Math.max(1,n-slots.length),cols=Math.max(1,Math.round(Math.sqrt(extra*W/H))),rows=Math.max(1,Math.ceil(extra/cols));
+  const m=Math.round(W*.03),gp=Math.round(W*.015),cw=Math.floor((W-2*m-(cols-1)*gp)/cols),ch=Math.floor((H-2*m-(rows-1)*gp)/rows);
+  let ok=0,fail=0,xi=0;
+  for(let i=0;i<n;i++){
+    toast("Subiendo foto "+(i+1)+" de "+n+"…",60000);
+    try{
+      const r=await uploadFile(files[i]),sl=nextSlot();
+      if(sl)put(sl,{imgId:r.iid,by:me.name});
+      else{const c=xi%cols,rw=Math.min(rows-1,Math.floor(xi/cols));xi++;
+        createObj({t:"img",imgId:r.iid,rad:0,bw:0,op:1,x:m+c*(cw+gp),y:m+rw*(ch+gp),w:cw,h:ch,r:0,z:topZ()})}
+      ok++;
+    }catch(ex){console.error(ex);fail++}
+  }
+  toast(ok+(ok===1?" foto agregada":" fotos agregadas")+(fail?" · "+fail+" no se pudieron subir":"")+". Ahora acomódalas como quieras.",5000);
 }
 
 try{const s=JSON.parse(localStorage.getItem("vb_me")||"null");if(s&&s.name&&s.key){USERS.doc(s.key).get().then(d=>{if(d.exists)go(s,false);else revealAuth()}).catch(revealAuth)}}catch(e){}
