@@ -308,7 +308,7 @@ main{min-width:0;padding:4px clamp(8px,1.5vw,18px) 14px}
 <div id="app" class="hidden">
   <header>
     <div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="12" height="16" rx="1"/><rect x="18" y="3" width="11" height="9" rx="1"/><rect x="18" y="15" width="11" height="14" rx="1"/><rect x="3" y="22" width="12" height="7" rx="1"/></svg><h1>Vision Board</h1></div>
-    <div class="seg" id="seg" aria-label="Tipo de tablero"><a href="?b=main" data-b="main">Horizontal</a><a href="?b=phone" data-b="phone">Vertical iPhone</a></div>
+    <div class="seg" id="seg" aria-label="Tipo de tablero"><a href="?b=main" data-b="main">Horizontal</a><a href="?b=phone" data-b="phone">Vertical iPhone 17</a></div>
     <div class="online" id="online" aria-label="Personas conectadas"></div>
     <span class="save" id="save">Guardado</span>
     <button class="dl" id="download" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg><span>Descargar imagen</span></button>
@@ -371,7 +371,7 @@ const IMGS_COL = BOARD.collection("imgs");   // las fotos, aparte, para no reenv
 const USERS = db.collection("vb_users");
 const PRES = db.collection("vb_presence");
 
-const PHONE = KEY==="phone", W = PHONE?1170:1200, H = PHONE?2532:800;
+const PHONE = KEY==="phone", W = PHONE?1206:1200, H = PHONE?2622:800;
 document.documentElement.style.setProperty("--ar",W+" / "+H);document.documentElement.style.setProperty("--arn",W/H);
 const $ = id => document.getElementById(id);
 const FONTS = ["Cormorant Garamond","Playfair Display","Lora","Jost","Montserrat","Bebas Neue","Dancing Script","Caveat","Pacifico"];
@@ -884,7 +884,7 @@ async function exportPNG(){
       }
       c.restore();
     }
-    cv.toBlob(bl=>{const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download=PHONE?"vision-board-iphone.png":"vision-board.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},"image/png");
+    cv.toBlob(bl=>{const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download=PHONE?"vision-board-iphone17.png":"vision-board.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},"image/png");
   }catch(ex){console.error(ex);toast("No se pudo generar la imagen. Inténtalo otra vez.")}
   finally{b0.disabled=false;b0.querySelector("span").textContent="Descargar imagen"}
 }
