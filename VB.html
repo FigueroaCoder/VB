@@ -262,6 +262,18 @@ main{min-width:0;padding:4px clamp(8px,1.5vw,18px) 14px}
   #selbox .rot{width:26px;height:26px;margin-left:-13px;top:-54px}
   #selbox .stem{top:-28px;height:28px}
 }
+
+/* barra de opciones: ocultable y sin tapar el tablero */
+#panelwrap{position:sticky;bottom:0;z-index:30;display:flex;align-items:stretch;border-top:1px solid var(--line);background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#panel{position:static;border-top:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;max-height:none}
+#panel>*{flex:none}
+.grp{flex-wrap:nowrap;white-space:nowrap}
+#panel textarea{width:260px;height:42px;resize:none}
+#panel .empty{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panelHide{flex:none;display:flex;align-items:center;gap:6px;padding:0 14px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--cocoa);font-size:.88rem;transition:background .2s}
+#panelHide svg{width:16px;height:16px}#panelHide:hover{background:var(--card)}
+@media (max-width:700px){#panelHide{padding:0 10px}#panelHide span{display:none}}
+@media (min-width:701px){#stage{width:min(100%,calc((100vh - var(--chrome,190px))*var(--arn,1.5)))}#stage{width:min(100%,calc((100dvh - var(--chrome,190px))*var(--arn,1.5)))}}
 </style>
 </head>
 <body>
@@ -328,7 +340,10 @@ main{min-width:0;padding:4px clamp(8px,1.5vw,18px) 14px}
       <button class="pb" id="pinMore" type="button" hidden>Cargar más</button>
     </div>
   </section>
-  <section id="panel" aria-label="Opciones del elemento"></section>
+  <div id="panelwrap">
+    <button id="panelHide" type="button" title="Ocultar la barra de opciones" aria-label="Ocultar opciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><span>Ocultar</span></button>
+    <section id="panel" aria-label="Opciones del elemento"></section>
+  </div>
 </div>
 <input type="file" id="file" accept="image/*" multiple class="hidden">
 <div id="toast" role="status"></div>
@@ -498,6 +513,7 @@ function buildTools(){
   const br=mk("button","tb");br.id="redoB";br.title="Rehacer (Ctrl+Y)";br.setAttribute("aria-label","Rehacer");br.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg>';br.onclick=redo;t.appendChild(br);t.appendChild(mk("span","sep"));hUI();
   const bp=mk("button","tb");bp.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h2"/></svg>Pegar imagen';bp.title="Pega una imagen que hayas copiado (también funciona Ctrl+V)";bp.onclick=pasteBtn;t.appendChild(bp);
   const bs=mk("button","tb");bs.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar fotos';bs.title="Busca fotos para agregar o copiar";bs.onclick=()=>openSearch("");t.appendChild(bs);
+  const bo=mk("button","tb","Opciones");bo.id="optB";bo.title="Mostrar u ocultar la barra de opciones de edición";bo.onclick=()=>togglePanel();t.appendChild(bo);
   const bn=mk("button","tb","Ideas");bn.title="Mostrar u ocultar el cuadro de ideas";bn.onclick=()=>$("work").classList.toggle("nonotes");t.appendChild(bn);t.appendChild(mk("span","sep"));
   const bm=mk("button","tb");bm.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="14" height="14" rx="2"/><path d="M17 3H5a2 2 0 00-2 2v12"/></svg>Varias fotos';bm.title="Elige muchas fotos de la galería de una vez";bm.onclick=()=>{pick=null;bulkPick=true;$("file").click()};t.appendChild(bm);
   const bt=mk("button","tb");bt.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto';bt.onclick=addText;t.appendChild(bt);
@@ -1040,6 +1056,23 @@ async function addMany(files,firstId){
   }
   toast(ok+(ok===1?" foto agregada":" fotos agregadas")+(fail?" · "+fail+" no se pudieron subir":"")+". Ahora acomódalas como quieras.",5000);
 }
+
+/* ---------- Barra de opciones ocultable + tablero siempre completo a la vista ---------- */
+function setChrome(){
+  const h=document.querySelector("header"),t=$("tools"),w=$("panelwrap");
+  const ph=w.classList.contains("hidden")?0:w.offsetHeight;
+  document.documentElement.style.setProperty("--chrome",(h.offsetHeight+t.offsetHeight+ph+30)+"px");
+}
+function togglePanel(on){
+  const w=$("panelwrap"),show=on==null?w.classList.contains("hidden"):on;
+  w.classList.toggle("hidden",!show);
+  try{localStorage.setItem("vb_panel",show?"1":"0")}catch(e){}
+  setChrome();
+}
+try{if(localStorage.getItem("vb_panel")==="0")$("panelwrap").classList.add("hidden")}catch(e){}
+$("panelHide").onclick=()=>togglePanel(false);
+{const ro=new ResizeObserver(setChrome);ro.observe(document.querySelector("header"));ro.observe($("tools"));ro.observe($("panelwrap"))}
+addEventListener("resize",setChrome);
 
 try{const s=JSON.parse(localStorage.getItem("vb_me")||"null");if(s&&s.name&&s.key){USERS.doc(s.key).get().then(d=>{if(d.exists)go(s,false);else revealAuth()}).catch(revealAuth)}}catch(e){}
 if(!localStorage.getItem("vb_me"))revealAuth();
