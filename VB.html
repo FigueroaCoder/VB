@@ -138,7 +138,7 @@ input[type=color]:hover{transform:scale(1.08)}
 
 main{flex:1;display:grid;place-items:center;padding:6px clamp(12px,3vw,28px) 18px}
 #stage{position:relative;width:min(100%,calc((100vh - 340px) * 1.5));min-width:280px;aspect-ratio:var(--ar,3 / 2)}
-#board{position:absolute;inset:0;overflow:hidden;background:var(--bg,#f9f3f1);border:1px solid var(--line);isolation:isolate;box-shadow:var(--shadow-lg);transition:background-color .5s}
+#board{position:absolute;inset:0;overflow:hidden;background:var(--bg,#ffffff);border:1px solid var(--line);isolation:isolate;box-shadow:var(--shadow-lg);transition:background-color .5s}
 .obj{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .obj>*{transition:filter .25s}
 .obj:hover>*{filter:drop-shadow(0 6px 10px rgba(74,16,32,.22))}
@@ -273,7 +273,8 @@ main{min-width:0;padding:4px clamp(8px,1.5vw,18px) 14px}
 #panelHide{flex:none;display:flex;align-items:center;gap:6px;padding:0 14px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--cocoa);font-size:.88rem;transition:background .2s}
 #panelHide svg{width:16px;height:16px}#panelHide:hover{background:var(--card)}
 @media (max-width:700px){#panelHide{padding:0 10px}#panelHide span{display:none}}
-@media (min-width:701px){#stage{width:min(100%,calc((100vh - var(--chrome,190px))*var(--arn,1.5)))}#stage{width:min(100%,calc((100dvh - var(--chrome,190px))*var(--arn,1.5)))}}
+#stage{width:min(100%,calc((100vh - var(--chrome,190px))*var(--arn,1.5)))}
+#stage{width:min(100%,calc((100dvh - var(--chrome,190px))*var(--arn,1.5)))}
 </style>
 </head>
 <body>
@@ -409,7 +410,7 @@ const LAYOUTS = PHONE?LAYOUTS_V:LAYOUTS_H;
 /* ---------- Estado ---------- */
 let me=null, OBJS={}, IMG={}, imgWait=new Set(), els={}, sel=null, active=null, g=null;
 let autoFront=localStorage.getItem("vb_af")!=="0";
-let bgColor="#f9f3f1", pick=null, lastWrite={}, pend={}, timers={}, pending=0;
+let bgColor="#ffffff", pick=null, lastWrite={}, pend={}, timers={}, pending=0;
 const COLORS=["#8a2a3e","#6f7d63","#b05a6a","#8a7a9b","#5f7d88","#b08a4a","#6b1830","#a14b5c"];
 const colorOf=n=>COLORS[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
 const okCol=c=>/^#[0-9a-f]{3,8}$/i.test(c||"")?c:"#888888";
@@ -485,8 +486,13 @@ function enter(u){
       if(OBJS[id]&&(active===id||Date.now()-(lastWrite[id]||0)<1200))return; // lo estoy editando yo
       OBJS[id]=ch.doc.data();renderObj(id);if(sel===id){updateSel();fillPanel()}
     });
-    if(first){first=false;
-      if(qs.empty&&!qs.metadata.fromCache)BOARD.get().then(s=>{if(!(s.data()||{}).init){applyLayout(LAYOUTS[0]);BOARD.set({init:true},{merge:true})}}).catch(()=>{});
+    if(first&&!qs.metadata.fromCache){first=false;
+      BOARD.get().then(s=>{
+        if((s.data()||{}).noPh)return;
+        const ids=Object.keys(OBJS).filter(id=>/^f\d+$/.test(id)&&OBJS[id].t==="img"&&!OBJS[id].imgId);
+        const b=db.batch();ids.forEach(id=>{removeLocal(id);b.delete(OBJS_COL.doc(id))});
+        b.set(BOARD,{noPh:true,init:true},{merge:true});track(b.commit());
+      }).catch(()=>{});
     }
     setSave(pending);
   },e=>{console.error(e);toast("No se puede leer el tablero. Revisa las reglas de Firestore.",6000)});
